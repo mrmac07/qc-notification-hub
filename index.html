@@ -1612,14 +1612,15 @@ window.QC_DEFAULT_SETTINGS = {
       'Rework as per QC instruction.'
     ]
   },
+  recipientsVersion: 2,
   recipients: {
     pfo: {
       to: 'perakash@mitsui-soko.com.sg, aries@mitsui-soko.com.sg, wahidah@mitsui-soko.com.sg, pin_vei@mitsui-soko.com.sg, sarat@mitsui-soko.com.sg, tamil@mitsui-soko.com.sg, suganthy@mitsui-soko.com.sg',
-      cc: 'pioneerquality@anbros.com.sg, TuasQualityGroup@anbros.com.sg, joycetham@anbros.com.sg, daphne.khoong@anbros.com.sg, liangyong.tan@anbros.com.sg, kahyee.loh@anbros.com.sg, importteam@anbros.com.sg, dileep.male@anbros.com.sg, Pioneerproduction@anbros.com.sg'
+      cc: 'pioneerquality@anbros.com.sg, TuasQualityGroup@anbros.com.sg, joycetham@anbros.com.sg, daphne.khoong@anbros.com.sg, liangyong.tan@anbros.com.sg, kahyee.loh@anbros.com.sg, r.selvakumar@anbros.com.sg, importteam@anbros.com.sg, dileep.male@anbros.com.sg, Pioneerproduction@anbros.com.sg'
     },
     pco: {
       to: 'perakash@mitsui-soko.com.sg, aries@mitsui-soko.com.sg, wahidah@mitsui-soko.com.sg, pin_vei@mitsui-soko.com.sg, sarat@mitsui-soko.com.sg, tamil@mitsui-soko.com.sg, suganthy@mitsui-soko.com.sg',
-      cc: 'pioneerquality@anbros.com.sg, TuasQualityGroup@anbros.com.sg, joycetham@anbros.com.sg, daphne.khoong@anbros.com.sg, liangyong.tan@anbros.com.sg, kahyee.loh@anbros.com.sg, importteam@anbros.com.sg, dileep.male@anbros.com.sg, Pioneerproduction@anbros.com.sg'
+      cc: 'pioneerquality@anbros.com.sg, TuasQualityGroup@anbros.com.sg, joycetham@anbros.com.sg, daphne.khoong@anbros.com.sg, liangyong.tan@anbros.com.sg, kahyee.loh@anbros.com.sg, r.selvakumar@anbros.com.sg, importteam@anbros.com.sg, dileep.male@anbros.com.sg, Pioneerproduction@anbros.com.sg'
     },
     balance: {
       to: 'perakash@mitsui-soko.com.sg, aries@mitsui-soko.com.sg, wahidah@mitsui-soko.com.sg, pin_vei@mitsui-soko.com.sg, sarat@mitsui-soko.com.sg, tamil@mitsui-soko.com.sg, suganthy@mitsui-soko.com.sg',
@@ -1635,7 +1636,7 @@ window.QC_DEFAULT_SETTINGS = {
     },
     rm_info: {
       to: 'johnn@anbros.com.sg, opa@anbros.com.sg, Priya@anbros.com.sg',
-      cc: 'balaji@anbros.com.sg, Cuthbert.yuen@anbros.com.sg, r.selvakumar@anbros.com.sg, yintheng@anbros.com.sg, cindy.cheong@anbros.com.sg, joycetham@anbros.com.sg, daphne.khoong@anbros.com.sg, kahyee.loh@anbros.com.sg, liangyong.tan@anbros.com.sg, xinyi@anbros.com.sg, waiyee.law@anbros.com.sg, cynthia.fong@anbros.com.sg, vennitah@anbros.com.sg, vidhya@anbros.com.sg, anson.foong@anbros.com.sg, pravinraj.ganesan@anbros.com.sg, shanmugapriya.gunaseelan@anbros.com.sg, perakash@mitsui-soko.com.sg, aries@mitsui-soko.com.sg, pioneerquality@anbros.com.sg, kishore.annadurai@anbros.com.sg, jocelyn@anbros.com.sg, shaylene.oei@anbros.com.sg, huiping.too@anbros.com.sg, siaucheng.lim@anbros.com.sg, choyyen.lee@anbros.com.sg, shiling.sim@anbros.com.sg, pin_vei@mitsui-soko.com.sg, kaisze.wong@anbros.com.sg, wahidah@mitsui-soko.com.sg, suganthy@mitsui-soko.com.sg, tamil@mitsui-soko.com.sg, Kirthana.chandran@anbros.com.sg, sarat@mitsui-soko.com.sg, dileep.male@anbros.com.sg'
+      cc: 'perakash@mitsui-soko.com.sg, aries@mitsui-soko.com.sg, wahidah@mitsui-soko.com.sg, pin_vei@mitsui-soko.com.sg, sarat@mitsui-soko.com.sg, tamil@mitsui-soko.com.sg, export@anbros.com.sg, suganthy@mitsui-soko.com.sg, pioneerquality@anbros.com.sg, TuasQualityGroup@anbros.com.sg, joycetham@anbros.com.sg, daphne.khoong@anbros.com.sg, liangyong.tan@anbros.com.sg, kahyee.loh@anbros.com.sg, r.selvakumar@anbros.com.sg, importteam@anbros.com.sg, dileep.male@anbros.com.sg, Pioneerproduction@anbros.com.sg'
     }
   }
 };
@@ -2614,6 +2615,11 @@ window.QCSync = (function () {
   function loadSettings() {
     const saved = loadJson(LS_SETTINGS, null);
     const merged = deepMerge(window.QC_DEFAULT_SETTINGS, saved);
+    if (!saved || (Number(saved.recipientsVersion) || 0) < window.QC_DEFAULT_SETTINGS.recipientsVersion) {
+      merged.recipients = JSON.parse(JSON.stringify(window.QC_DEFAULT_SETTINGS.recipients));
+      merged.recipientsVersion = window.QC_DEFAULT_SETTINGS.recipientsVersion;
+      saveJson(LS_SETTINGS, merged);
+    }
     if (!merged.deviceLabel) {
       const isMob = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       merged.deviceLabel = isMob ? 'Mobile' : 'Laptop';
@@ -2808,6 +2814,10 @@ window.QCSync = (function () {
         const localUrl = settings.scriptUrl;
         const localDev = settings.deviceLabel;
         settings = deepMerge(window.QC_DEFAULT_SETTINGS, res.settings);
+        if ((Number(res.settings.recipientsVersion) || 0) < window.QC_DEFAULT_SETTINGS.recipientsVersion) {
+          settings.recipients = JSON.parse(JSON.stringify(window.QC_DEFAULT_SETTINGS.recipients));
+          settings.recipientsVersion = window.QC_DEFAULT_SETTINGS.recipientsVersion;
+        }
         settings.scriptUrl = localUrl;
         settings.deviceLabel = localDev;
         persistSettings();
