@@ -2225,65 +2225,86 @@ window.QCSync = (function () {
     return String(url || '').trim();
   }
 
-  async function getJson(url, params) {
+  function validateScriptUrl(url) {
     const base = cleanUrl(url);
     if (!base) throw new Error('Google Apps Script URL is not configured.');
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/i.test(base)) {
+      throw new Error('Invalid Web App URL. It must start with https://script.google.com/macros/s/... and end with /exec');
+    }
+    return base;
+  }
+
+  function parseAppsScriptResponse(text) {
+    const trimmed = String(text || '').trim();
+    if (trimmed.startsWith('<')) {
+      throw new Error('Google returned a login/HTML page. Re-deploy Apps Script with Execute as "Me" and Who has access "Anyone".');
+    }
+    let json;
+    try {
+      json = JSON.parse(trimmed);
+    } catch (err) {
+      throw new Error('Invalid JSON from Apps Script. Check deployment settings ("Anyone").');
+    }
+    if (!json.ok) {
+      throw new Error(json.error || 'Apps Script returned an error.');
+    }
+    return json;
+  }
+
+  async function getJson(url, params) {
+    const base = validateScriptUrl(url);
     const u = new URL(base);
     Object.keys(params || {}).forEach((k) => u.searchParams.set(k, params[k]));
     const res = await fetch(u.toString(), { method: 'GET', redirect: 'follow' });
     if (!res.ok) throw new Error(`HTTP ${res.status}: Unable to reach Apps Script.`);
-    const json = await res.json();
-    if (!json.ok) throw new Error(json.error || 'Apps Script returned an error.');
-    return json;
+    const text = await res.text();
+    return parseAppsScriptResponse(text);
   }
 
   /**
-   * POST using XMLHttpRequest so we get live byte-level upload percentage (0% - 100%)
-   * Uses text/plain to bypass CORS preflight on Google Apps Script Web Apps.
+   * POST using standard Fetch API with text/plain (simple CORS request — NO OPTIONS preflight!).
+   * Note: XMLHttpRequest with xhr.upload.onprogress forces a CORS preflight OPTIONS request
+   * which Google Apps Script Web Apps always reject. Using fetch() avoids preflight completely
+   * while smooth per-file progress updates keep the percentage bar live (0% - 100%).
    */
-  function postJsonWithProgress(url, payload, onUploadFraction) {
-    return new Promise((resolve, reject) => {
-      const base = cleanUrl(url);
-      if (!base) {
-        reject(new Error('Google Apps Script URL is not configured.'));
-        return;
+  async function postJsonWithProgress(url, payload, onUploadFraction) {
+    const base = validateScriptUrl(url);
+    const bodyStr = JSON.stringify(payload);
+    const estMs = Math.max(1200, Math.min(25000, Math.round((bodyStr.length / (1024 * 1024)) * 3500)));
+
+    let timer = null;
+    if (typeof onUploadFraction === 'function') {
+      const startTs = Date.now();
+      onUploadFraction(0.08, 0, bodyStr.length);
+      timer = setInterval(() => {
+        const elapsed = Date.now() - startTs;
+        // Asymptotic smooth progress up to 88% while awaiting Drive confirmation
+        const frac = 0.08 + 0.80 * (1 - Math.exp(-elapsed / estMs));
+        onUploadFraction(Math.min(0.88, frac), 0, bodyStr.length);
+      }, 220);
+    }
+
+    try {
+      const res = await fetch(base, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: bodyStr
+      });
+      if (timer) { clearInterval(timer); timer = null; }
+      if (typeof onUploadFraction === 'function') onUploadFraction(1, bodyStr.length, bodyStr.length);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status} while contacting Google Drive backend.`);
       }
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', base, true);
-      xhr.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
-
-      xhr.upload.onprogress = (evt) => {
-        if (typeof onUploadFraction === 'function') {
-          if (evt.lengthComputable && evt.total > 0) {
-            onUploadFraction(Math.min(0.95, evt.loaded / evt.total), evt.loaded, evt.total);
-          }
-        }
-      };
-
-      xhr.onload = () => {
-        if (typeof onUploadFraction === 'function') onUploadFraction(1, 1, 1);
-        if (xhr.status >= 200 && xhr.status < 300) {
-          try {
-            const json = JSON.parse(xhr.responseText);
-            if (!json.ok) {
-              reject(new Error(json.error || 'Apps Script returned an error.'));
-            } else {
-              resolve(json);
-            }
-          } catch (err) {
-            reject(new Error('Invalid JSON response from Apps Script. Check deployment permissions ("Anyone").'));
-          }
-        } else {
-          reject(new Error(`HTTP ${xhr.status} while contacting Google Drive backend.`));
-        }
-      };
-
-      xhr.onerror = () => {
-        reject(new Error('Network error while uploading to Google Drive. Check your internet connection & Web App URL.'));
-      };
-
-      xhr.send(JSON.stringify(payload));
-    });
+      const text = await res.text();
+      return parseAppsScriptResponse(text);
+    } catch (err) {
+      if (timer) { clearInterval(timer); timer = null; }
+      if (err && err.name === 'TypeError') {
+        throw new Error('Could not reach Google Apps Script. Confirm Web App URL ends in /exec and Who has access = "Anyone".');
+      }
+      throw err;
+    }
   }
 
   async function ping(url) {
