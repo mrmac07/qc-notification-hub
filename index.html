@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1e36">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="QC Hub">
+  <title>QC Notification Hub</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" id="brandHomeBtn" title="Back to Home">
+        <img src="icons/icon.svg" alt="QC Hub Logo">
+        <div>
+          <div class="brand-title">QC Notification Hub</div>
+          <div class="brand-sub">Outlook Classic (.eml) • WhatsApp • Google Drive Sync</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="sync-pill" id="syncStatusBtn" title="Click to Sync Now or Configure Google Drive">
+          <span class="sync-dot"></span>
+          <span id="syncStatusText">Local Only</span>
+        </button>
+
+        <button class="nav-btn" id="openDraftsBtn" title="Active Drafts">
+          <span>📝</span>
+          <span class="btn-label">Drafts</span>
+          <span class="badge-count" id="draftsBadge">0</span>
+        </button>
+
+        <button class="nav-btn" id="openHistoryBtn" title="Permanent History Archive">
+          <span>🗂️</span>
+          <span class="btn-label">History</span>
+          <span class="badge-count" id="historyBadge">0</span>
+        </button>
+
+        <button class="nav-btn" id="openSettingsBtn" title="Top Settings (Prefixes, Actions, Recipients, Sync)">
+          <span>⚙️</span>
+          <span class="btn-label">Settings</span>
+        </button>
+
+        <button class="nav-btn install-btn hidden" id="installPwaBtn" title="Install as Mobile App">
+          <span>📲</span>
+          <span>Install</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="container">
+    <!-- Homepage View -->
+    <section id="homeView">
+      <div class="hero-banner">
+        <div>
+          <h1>Select a QC Notification Template</h1>
+          <p>Create formatted Outlook Classic drafts (.eml), generate WhatsApp notices, and sync high-quality photos across your phone &amp; laptop.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" id="homeSyncBtn">🔄 Sync Cloud</button>
+          <button class="btn btn-teal btn-sm" id="homeSettingsBtn">⚙️ Edit Prefixes &amp; Lists</button>
+        </div>
+      </div>
+
+      <!-- Active Cloud Drafts Strip (auto-hidden when empty) -->
+      <div class="active-drafts-strip hidden" id="homeDraftsStrip">
+        <div class="strip-head">
+          <h2>☁️ Resume Active Drafts</h2>
+          <button class="btn btn-outline btn-sm" id="viewAllDraftsBtn">Manage All</button>
+        </div>
+        <div class="draft-strip-grid" id="homeDraftsGrid"></div>
+      </div>
+
+      <!-- 6 Template Cards -->
+      <div class="template-grid" id="templateGrid"></div>
+    </section>
+
+    <!-- Workspace View -->
+    <section id="workspaceView" class="hidden">
+      <div class="workspace-header">
+        <div class="ws-left">
+          <button class="btn btn-outline btn-sm" id="backHomeBtn">← Templates</button>
+          <h1 class="ws-title" id="wsTitle">Template</h1>
+          <span class="card-badge" id="wsBadge"></span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" id="resetFormBtn">↺ Clear Form</button>
+        </div>
+      </div>
+
+      <!-- Mobile Switcher Tabs -->
+      <div class="mobile-tabs" id="mobileTabs">
+        <button class="mobile-tab-btn active" data-mtab="form">1. Fill Details</button>
+        <button class="mobile-tab-btn" data-mtab="email">2. Email Preview</button>
+        <button class="mobile-tab-btn hidden" data-mtab="whatsapp" id="mobileWaTabBtn">3. WhatsApp</button>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- Left: Form Panel -->
+        <div class="panel" id="formPanel">
+          <div class="panel-head">
+            <h2>Notification Details</h2>
+            <span class="field-hint" id="draftIndicator">New draft</span>
+          </div>
+          <div class="panel-body" id="formContainer"></div>
+          <div class="action-bar">
+            <label style="display:inline-flex; align-items:center; gap:7px; font-size:0.8rem; color:#334155; cursor:pointer;">
+              <input type="checkbox" id="autoArchiveCheck" checked>
+              <span>Auto-archive to Drive &amp; History on .eml</span>
+            </label>
+            <div class="action-bar-group">
+              <button class="btn btn-outline" id="saveDraftBtn">☁️ Save Draft</button>
+              <button class="btn btn-teal" id="archiveOnlyBtn" title="Save to History & Google Drive without downloading .eml">🗂️ Archive Only</button>
+              <button class="btn btn-primary" id="downloadEmlBtn">📧 Open in Outlook (.eml)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live Preview Panel -->
+        <div class="panel preview-panel mobile-hide" id="previewPanel">
+          <div class="panel-head">
+            <h2 id="previewPanelTitle">Live Preview</h2>
+            <div class="preview-tabs">
+              <button class="ptab active" id="tabEmailPreview">📧 Email Preview</button>
+              <button class="ptab wa-tab hidden" id="tabWaPreview">💬 WhatsApp Preview</button>
+            </div>
+          </div>
+
+          <!-- Email Preview Pane -->
+          <div id="emailPreviewPane">
+            <div class="email-meta">
+              <div class="email-meta-row">
+                <div class="meta-key">To:</div>
+                <div class="meta-val" id="prevTo"></div>
+              </div>
+              <div class="email-meta-row">
+                <div class="meta-key">CC:</div>
+                <div class="meta-val" id="prevCc"></div>
+              </div>
+              <div class="email-meta-row">
+                <div class="meta-key">Subject:</div>
+                <div class="meta-val subject-val" id="prevSubject"></div>
+              </div>
+              <div class="email-meta-row hidden" id="prevAttRow">
+                <div class="meta-key">Files:</div>
+                <div class="meta-val" id="prevAtts"></div>
+              </div>
+            </div>
+            <div class="email-body-frame" id="prevBody"></div>
+          </div>
+
+          <!-- WhatsApp Preview Pane -->
+          <div id="waPreviewPane" class="hidden" style="padding:14px;">
+            <div class="wa-phone-frame">
+              <div class="wa-header">
+                <div class="wa-header-left">
+                  <div class="wa-avatar">QC</div>
+                  <div>
+                    <div style="font-weight:700; font-size:0.9rem;">QC Rejection Updates</div>
+                    <div style="font-size:0.72rem; opacity:0.85;">WhatsApp message preview</div>
+                  </div>
+                </div>
+                <span style="font-size:0.75rem; opacity:0.85;">Editable via Form</span>
+              </div>
+              <div class="wa-chat-area">
+                <div class="wa-bubble">
+                  <div id="waRenderedText"></div>
+                  <div class="wa-bubble-meta">
+                    <span id="waTimeNow"></span>
+                    <span class="wa-ticks">✓✓</span>
+                  </div>
+                </div>
+              </div>
+              <div class="wa-actions">
+                <button class="btn btn-wa" id="copyWaBtn" style="flex:1;">📋 Copy WhatsApp Message</button>
+                <a class="btn btn-outline" id="openWaLinkBtn" target="_blank" rel="noopener">↗ Open WhatsApp</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings Drawer -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="drawer">
+      <div class="drawer-head">
+        <h2>⚙️ Top Settings &amp; Editable Presets</h2>
+        <button class="icon-close-btn" data-close="settingsModal">×</button>
+      </div>
+      <div class="drawer-body" id="settingsBody"></div>
+      <div class="drawer-footer">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-danger-outline btn-sm" id="resetDefaultsBtn">Reset Defaults</button>
+          <button class="btn btn-outline btn-sm" id="exportSettingsBtn">Export JSON</button>
+          <button class="btn btn-outline btn-sm" id="importSettingsBtn">Import JSON</button>
+          <input type="file" id="importSettingsFile" accept=".json" class="hidden">
+        </div>
+        <button class="btn btn-teal" id="saveSettingsBtn">💾 Save &amp; Sync Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drafts Drawer -->
+  <div class="modal-backdrop hidden" id="draftsModal">
+    <div class="drawer">
+      <div class="drawer-head">
+        <h2>📝 Active Cross-Device Drafts</h2>
+        <button class="icon-close-btn" data-close="draftsModal">×</button>
+      </div>
+      <div class="drawer-body" id="draftsBody"></div>
+      <div class="drawer-footer">
+        <span class="field-hint">Start on mobile, load on laptop to open in Outlook Classic.</span>
+        <button class="btn btn-outline btn-sm" id="refreshDraftsBtn">🔄 Refresh</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Drawer -->
+  <div class="modal-backdrop hidden" id="historyModal">
+    <div class="drawer">
+      <div class="drawer-head">
+        <h2>🗂️ Permanent History &amp; Google Drive Archive</h2>
+        <button class="icon-close-btn" data-close="historyModal">×</button>
+      </div>
+      <div class="drawer-body">
+        <div class="field-row" style="margin-bottom:12px;">
+          <input type="text" id="historySearch" placeholder="Search Work Order, Product, Subject...">
+          <select id="historyFilter">
+            <option value="all">All Templates</option>
+            <option value="rm_info">RM Rejection (Info)</option>
+            <option value="rm_form">RM Rejection (Form)</option>
+            <option value="fg_form">FG Rejection (Form)</option>
+            <option value="pfo">PFO Record</option>
+            <option value="pco">PCO Record</option>
+            <option value="balance">Production Balance</option>
+          </select>
+        </div>
+        <div id="historyList"></div>
+      </div>
+      <div class="drawer-footer">
+        <a class="btn btn-outline btn-sm hidden" id="openDriveRootLink" target="_blank" rel="noopener">📁 Open Drive Root Folder</a>
+        <button class="btn btn-outline btn-sm" id="refreshHistoryBtn">🔄 Refresh History</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload / Download Progress Modal -->
+  <div class="modal-backdrop center-modal hidden" id="progressModal">
+    <div class="progress-box">
+      <div style="font-size:1.8rem;">☁️</div>
+      <div class="progress-percent" id="progressPercent">0%</div>
+      <div class="progress-label" id="progressLabel">Preparing upload...</div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-detail" id="progressDetail">High-quality files transferring to Google Drive</div>
+    </div>
+  </div>
+
+  <!-- Photo Lightbox Modal -->
+  <div class="modal-backdrop center-modal hidden" id="lightboxModal">
+    <img id="lightboxImg" class="lightbox-img" alt="High Quality Photo Preview">
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="js/defaults.js"></script>
+  <script src="js/eml.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
